@@ -7,11 +7,14 @@ from datetime import datetime
 
 
 running = True
-CSV_PATH = "app/data/websocket_data.csv"
+
+# 🔥 PATH ABSOLUTO E PORTÁVEL (Windows / Linux / VPS)
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+CSV_PATH = os.path.join(BASE_DIR, "data", "websocket_data.csv")
 
 
 def init_csv():
-    os.makedirs("app/data", exist_ok=True)
+    os.makedirs(os.path.dirname(CSV_PATH), exist_ok=True)
 
     if not os.path.exists(CSV_PATH):
         with open(CSV_PATH, "w", newline="", encoding="utf-8") as f:
@@ -37,7 +40,7 @@ def websocket_loop(driver):
 
     while running:
         try:
-            # 🔥 Puxa os logs de performance do Chrome
+            # 🔥 Logs de performance do Chrome
             logs = driver.get_log("performance")
 
             for entry in logs:
@@ -58,6 +61,7 @@ def websocket_loop(driver):
 
         except Exception as e:
             print("❌ Erro no listener WS:", e)
+            time.sleep(1)
 
 
 def process_payload(payload: str):
@@ -84,11 +88,11 @@ def process_payload(payload: str):
         data = json.loads(data_raw)
     except json.JSONDecodeError:
         return
-    
+
     ts = data.get("timestamp")
     if not ts:
         return
-    
+
     dt = datetime.fromtimestamp(ts / 1000)
 
     date_str = dt.strftime("%Y-%m-%d")
@@ -124,6 +128,11 @@ def save_to_csv(date_str, time_str, channel: str, data: dict):
 
 
 def wait_for_exit():
+    """
+    ⚠️ ATENÇÃO:
+    Este método NÃO deve ser usado em VPS.
+    Ele é apenas para testes locais (notebook).
+    """
     global running
     input("Pressione ENTER para encerrar...\n")
     running = False

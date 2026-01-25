@@ -1,4 +1,4 @@
-'''
+"""
 O main.py deve:
 
 ✔️ Criar objetos
@@ -13,40 +13,71 @@ O main.py NÃO deve:
 ❌ Ter classes grandes
 ❌ Falar direto com Selenium, DB, API
 ❌ Ter código reutilizável
-
-'''
-
+"""
 
 from dotenv import load_dotenv
 import os
 import threading
+import pandas as pd
+import time
 
-from app import Login
-from app import websocket_loop, wait_for_exit
-
+from app.login import Login
+from app.websocket_listener import websocket_loop, wait_for_exit
 
 
 def main():
-
+    # 🔹 Carrega variáveis de ambiente
     load_dotenv()
 
-    login = Login(os.getenv("USER"), os.getenv("PASSWORD"))
-    driver = login.logar()    
+    email = os.getenv("EMAIL")
+    password = os.getenv("PASSWORD")
 
-    t1 = threading.Thread(target=websocket_loop, args=(driver,))
-    t2 = threading.Thread(target=wait_for_exit)
+    if not email or not password:
+        raise Exception("❌ EMAIL ou PASSWORD não definidos no .env")
 
-    t1.start()
-    t2.start()
+    # 🔹 Login / Selenium
+    login = Login(email, password)
+    driver = login.logar()
 
-    t1.join()
-    t2.join()
+    # 🔹 Garante que o CSV existe antes de ler
+    csv_path = os.path.join(
+        os.path.dirname(__file__),
+        "data",
+        "websocket_data.csv"
+    )
 
-    print("Fechando navegador...")
-    driver.quit
-    print("Programa finalizado")
+    if os.path.exists(csv_path):
+        data = pd.read_csv(csv_path)
+        print(f"📊 CSV carregado com {len(data)} registros")
+    else:
+        print("📄 CSV ainda não existe, será criado pelo listener")
 
+    # 🔹 Threads
+    t_ws = threading.Thread(
+        target=websocket_loop,
+        args=(driver,),
+        daemon=True
+    )
 
+    t_exit = threading.Thread(
+        target=wait_for_exit,
+        daemon=True
+    )
+
+    t_ws.start()
+    t_exit.start()
+
+    # 🔹 Loop principal (mantém o programa vivo)
+    try:
+        while t_ws.is_alive():
+            time.sleep(1)
+    except KeyboardInterrupt:
+        print("🛑 Interrupção manual detectada")
+
+    # 🔹 Encerramento limpo
+    print("🧹 Encerrando navegador...")
+    driver.quit()
+    print("✅ Programa finalizado")
 
 
 if __name__ == "__main__":

@@ -2,46 +2,66 @@
 #  pegar dados assincrono do arquivo csv
 #  A cada 60 registros no csv ele vai formar um candle
 
-def create_candle(registro):
+import pandas as pd
+import os
 
-    candle = {
-        "abertura": registro.preco,
-        "fechamento": 0.0,
-        "preco_min": registro.preco,
-        "preco_max": registro.preco,
-        "color": "cinza"
-    }
+if os.path.exists("candles.csv"):
+    os.remove("candles.csv")
 
 
 
-    while registro.time.segundo != 60:
-        while (registro.time.segundos <= 59):
+def create_candle(data):
+    candle = None
+    semaforo = True
 
-            if registro.time.segundos == 00:
-                candle["abertura"] = registro.preco
+    for index, row in data.iterrows():
 
-            if registro.time.segundos <= 59:
-                if (candle["preco_min"] > registro.preco):
-                    candle["preco_min"] = registro.preco
+        price = row["price"]
+        time_sec = int(row["time"].split(":")[2])
 
-                elif (candle["preco_max"] < registro.preco):
-                    candle["preco_max"] = registro.preco
+        if time_sec == 0:
+            candle = {
+                "abertura": price,
+                "fechamento": 0.0,
+                "preco_min": price,
+                "preco_max": price,
+                "type": "cinza"
+            }    
 
-            if registro.time.segundos == 59:
-                candle["fechamento"] = registro.preco
+        if candle is None:
+            continue
+        
 
-                # quebrando o loop a força:
-                registro.time.segundos = 60
+        candle["preco_min"] = min(candle["preco_min"], price)
+        candle["preco_max"] = max(candle["preco_max"], price)
+
+        if time_sec == 59:
+            candle["fechamento"] = price
+
+            ## venda ou compra
+            if candle["fechamento"] > candle["abertura"]:
+                candle["type"] = "buy"
+            elif candle["fechamento"] < candle["abertura"]:
+                candle["type"] = "sell"
+            else:
+                candle["type"] = "undefined"
 
 
-        break
+            ## Registro no arquivo .csv
+            df = pd.DataFrame([candle])
+            if not os.path.exists("candles.csv"):
+                df.to_csv("candles.csv", index=False)
+            else:
+                df.to_csv("candles.csv", index=False, mode="a", header=False)
+
+            candle = None
 
 
-    return candle
+data = pd.read_csv("app/data/websocket_data.csv")
+create_candle(data)
+        
 
-
-
-    
+#############
 
     
 
